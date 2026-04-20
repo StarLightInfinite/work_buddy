@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>游戏平台数据监控</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f172a; --bg2: #1e293b; --bg3: #0f1f35;
+      --border: #334155; --border2: #1e3a5f;
+      --text: #e2e8f0; --text2: #94a3b8; --text3: #64748b;
+      --blue: #3b82f6; --blue2: #1d4ed8;
+      --green: #10b981; --green2: #059669;
+      --red: #ef4444; --orange: #f59e0b; --purple: #8b5cf6;
+      --radius: 10px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    a { color: inherit; text-decoration: none; }
+    button { cursor: pointer; font-family: inherit; }
+
+    /* ─── Layout ─── */
+    .layout { display: flex; height: 100vh; overflow: hidden; }
+    .sidebar { width: 220px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+    .main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+
+    /* ─── Sidebar ─── */
+    .sidebar-logo { padding: 20px 16px; border-bottom: 1px solid var(--border); }
+    .sidebar-logo .title { font-size: 1rem; font-weight: 700; color: #fff; line-height: 1.3; }
+    .sidebar-logo .sub { font-size: 0.75rem; color: var(--text3); margin-top: 4px; }
+    .sidebar-nav { flex: 1; padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 8px;
+      font-size: 0.875rem; color: var(--text2);
+      cursor: pointer; transition: all 0.15s; border: none; background: none; width: 100%; text-align: left;
+    }
+    .nav-item:hover { background: rgba(59,130,246,0.1); color: var(--text); }
+    .nav-item.active { background: rgba(59,130,246,0.15); color: var(--blue); font-weight: 600; }
+    .nav-item svg { flex-shrink: 0; }
+    .nav-badge { margin-left: auto; background: var(--red); color: #fff; font-size: 0.65rem; padding: 1px 6px; border-radius: 99px; font-weight: 700; }
+    .nav-badge.running { background: var(--orange); animation: pulse 1.5s ease-in-out infinite; }
+
+    /* ─── Top bar ─── */
+    .topbar { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+    .topbar-title { font-size: 1.1rem; font-weight: 600; flex: 1; }
+    .topbar-actions { display: flex; gap: 10px; }
+
+    /* ─── Buttons ─── */
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; border-radius: 8px; font-size: 0.85rem; font-weight: 500; border: none; transition: all 0.15s; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: var(--blue2); }
+    .btn-success { background: var(--green); color: #fff; }
+    .btn-success:hover { background: var(--green2); }
+    .btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+    .btn-sm { padding: 5px 12px; font-size: 0.8rem; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ─── Page content ─── */
+    .page { padding: 24px; display: none; }
+    .page.active { display: block; }
+
+    /* ─── Stat cards ─── */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .stat-card .label { font-size: 0.8rem; color: var(--text3); margin-bottom: 8px; }
+    .stat-card .value { font-size: 1.8rem; font-weight: 700; color: #fff; }
+    .stat-card .sub { font-size: 0.75rem; color: var(--text3); margin-top: 6px; }
+    .stat-card .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+    /* ─── Section ─── */
+    .section { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 20px; overflow: hidden; }
+    .section-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .section-title { font-size: 0.9rem; font-weight: 600; }
+    .section-body { padding: 20px; }
+
+    /* ─── Table ─── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    thead th { padding: 10px 14px; text-align: left; color: var(--text3); font-weight: 500; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tbody td { padding: 10px 14px; border-bottom: 1px solid rgba(51,65,85,0.5); }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(59,130,246,0.04); }
+    .td-mono { font-family: 'Consolas','Courier New',monospace; font-size: 0.78rem; color: var(--text2); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 600; }
+    .badge-blue { background: rgba(59,130,246,0.15); color: #93c5fd; }
+    .badge-green { background: rgba(16,185,129,0.15); color: #6ee7b7; }
+    .badge-red { background: rgba(239,68,68,0.15); color: #fca5a5; }
+    .badge-orange { background: rgba(245,158,11,0.15); color: #fcd34d; }
+    .badge-gray { background: rgba(100,116,139,0.2); color: var(--text2); }
+
+    /* ─── Platform grid ─── */
+    .platform-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap: 16px; }
+    .platform-card { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); padding: 16px; }
+    .platform-card .p-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .platform-card .p-name { font-weight: 600; font-size: 0.95rem; }
+    .platform-card .p-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .p-field { font-size: 0.78rem; }
+    .p-field .k { color: var(--text3); }
+    .p-field .v { color: var(--text); font-weight: 500; }
+    .p-btn { padding: 5px 10px; border-radius: 6px; font-size: 0.75rem; background: rgba(59,130,246,0.15); color: var(--blue); border: 1px solid rgba(59,130,246,0.3); cursor: pointer; }
+    .p-btn:hover { background: rgba(59,130,246,0.25); }
+
+    /* ─── Collect status panel ─── */
+    .collect-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 900px) { .collect-panel { grid-template-columns: 1fr; } }
+    .status-card { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); padding: 16px; }
+    .status-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .status-dot.idle { background: var(--text3); }
+    .status-dot.running { background: var(--orange); animation: pulse 1s ease-in-out infinite; }
+    .status-dot.done { background: var(--green); }
+    .status-title { font-weight: 600; font-size: 0.9rem; }
+    .status-sub { font-size: 0.78rem; color: var(--text3); margin-left: auto; }
+
+    /* ─── Results list ─── */
+    .result-list { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+    .result-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; border-radius: 6px; background: rgba(255,255,255,0.03); font-size: 0.8rem; }
+    .result-item .ri-platform { font-weight: 600; min-width: 80px; color: #93c5fd; }
+    .result-item .ri-detail { flex: 1; color: var(--text2); }
+    .result-item .ri-fields { color: var(--green); font-size: 0.75rem; margin-top: 3px; }
+    .result-item.error .ri-platform { color: #fca5a5; }
+    .result-item.error .ri-detail { color: #fca5a5; }
+
+    /* ─── Log panel ─── */
+    .log-box { background: #0a0f1a; border: 1px solid var(--border); border-radius: 8px; padding: 14px; height: 350px; overflow-y: auto; font-family: 'Consolas','Courier New',monospace; font-size: 0.78rem; line-height: 1.6; }
+    .log-line { display: flex; gap: 10px; margin-bottom: 2px; }
+    .log-time { color: var(--text3); flex-shrink: 0; }
+    .log-msg { flex: 1; word-break: break-all; }
+    .log-msg.info { color: var(--text2); }
+    .log-msg.success { color: #6ee7b7; }
+    .log-msg.error { color: #fca5a5; }
+    .log-msg.warn { color: #fcd34d; }
+    .log-empty { color: var(--text3); text-align: center; padding: 40px; }
+
+    /* ─── File list ─── */
+    .file-list { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow-y: auto; }
+    .file-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; transition: background 0.1s; }
+    .file-item:hover { background: rgba(59,130,246,0.08); }
+    .file-item.selected { background: rgba(59,130,246,0.15); }
+    .file-name { flex: 1; font-family: monospace; color: var(--text); }
+    .file-meta { color: var(--text3); font-size: 0.75rem; white-space: nowrap; }
+    .file-preview-box { background: #0a0f1a; border: 1px solid var(--border); border-radius: 8px; padding: 14px; height: 380px; overflow-y: auto; font-family: monospace; font-size: 0.75rem; color: #a5b4d3; white-space: pre-wrap; word-break: break-all; }
+    .file-empty { color: var(--text3); text-align: center; padding: 60px; font-size: 0.85rem; }
+
+    /* ─── Chart ─── */
+    .chart-area { position: relative; }
+    svg text { font-family: inherit; }
+
+    /* ─── Misc ─── */
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text3); }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .empty-state .msg { font-size: 0.9rem; }
+    .flex { display: flex; } .items-center { align-items: center; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; }
+    .ml-auto { margin-left: auto; }
+    .text-sm { font-size: 0.85rem; } .text-xs { font-size: 0.75rem; } .text-green { color: var(--green); } .text-red { color: var(--red); } .text-orange { color: var(--orange); } .text-blue { color: var(--blue); } .text-gray { color: var(--text3); }
+    .font-mono { font-family: monospace; }
+    .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+    .filter-bar label { font-size: 0.8rem; color: var(--text3); }
+    .filter-bar input, .filter-bar select { background: rgba(15,31,53,0.9); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 6px 10px; font-size: 0.82rem; outline: none; }
+    .filter-bar input:focus, .filter-bar select:focus { border-color: var(--blue); }
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- ═══ Sidebar ═══ -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="title">游戏平台数据监控</div>
+      <div class="sub">渠道商务部 · 数据采集系统</div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" onclick="switchPage('overview',this)">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        数据概览
+      </button>
+      <button class="nav-item" onclick="switchPage('collect',this)">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        采集任务
+        <span class="nav-badge running" id="sidebar-running-badge" style="display:none">运行中</span>
+      </button>
+      <button class="nav-item" onclick="switchPage('files',this)">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        采集文件
+        <span class="nav-badge" id="sidebar-file-count" style="display:none">0</span>
+      </button>
+      <button class="nav-item" onclick="switchPage('data',this)">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 10h18M3 14h18m-9-4v4m-7 0V6a2 2 0 012-2h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2v-2"/></svg>
+        数据明细
+      </button>
+      <button class="nav-item" onclick="switchPage('charts',this)">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        图表分析
+      </button>
+    </nav>
+    <div style="padding:12px 16px; border-top:1px solid var(--border); font-size:0.72rem; color:var(--text3);">
+      API: <span id="api-status-dot" style="color:var(--text3)">检测中...</span>
+    </div>
+  </div>
+
+  <!-- ═══ Main ═══ -->
+  <div class="main">
+    <!-- Top bar -->
+    <div class="topbar">
+      <span class="topbar-title" id="page-title">数据概览</span>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm" onclick="refreshAll()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          刷新
+        </button>
+        <button class="btn btn-success btn-sm" id="collect-btn" onclick="startCollect()">
+          <span id="collect-btn-inner">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9V3z"/></svg>
+            立即采集
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ══ Page: 数据概览 ══ -->
+    <div class="page active" id="page-overview">
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card">
+          <div class="label">总采集记录</div>
+          <div class="value" id="stat-total">—</div>
+          <div class="sub">所有平台累计</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">覆盖平台</div>
+          <div class="value" id="stat-platforms">6</div>
+          <div class="sub">华为 荣耀 4399 九游 小米 VIVO</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">今日采集</div>
+          <div class="value" id="stat-today">—</div>
+          <div class="sub" id="stat-today-sub">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">采集文件</div>
+          <div class="value" id="stat-files">—</div>
+          <div class="sub">原始 HTML 存档</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">各平台最新数据</span>
+          <span class="text-xs text-gray" id="overview-update-time"></span>
+        </div>
+        <div class="section-body">
+          <div class="platform-grid" id="platform-cards">
+            <div class="empty-state"><div class="icon">📦</div><div class="msg">暂无数据，点击"立即采集"开始</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ Page: 采集任务 ══ -->
+    <div class="page" id="page-collect">
+      <div class="section" style="margin-bottom:20px;">
+        <div class="section-header">
+          <span class="section-title">采集控制</span>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-success btn-sm" id="collect-all-btn" onclick="startCollect()">
+              <span id="collect-all-btn-inner">▶ 全平台采集</span>
+            </button>
+          </div>
+        </div>
+        <div class="section-body">
+          <div class="platform-grid">
+            <div id="collect-platform-btns"></div>
+          </div>
+          <div style="font-size:0.8rem;color:var(--text3);margin-top:12px;">
+            采集将使用 Playwright 浏览器访问各平台页面，解析并保存数据。首次采集约需 1-3 分钟。
+          </div>
+        </div>
+      </div>
+
+      <div class="collect-panel">
+        <!-- 左：任务状态 + 结果 -->
+        <div>
+          <div class="status-card" style="margin-bottom:16px;">
+            <div class="status-header">
+              <div class="status-dot idle" id="status-dot"></div>
+              <div class="status-title" id="status-title">等待采集</div>
+              <div class="status-sub" id="status-sub">—</div>
+            </div>
+            <div id="status-current" style="font-size:0.8rem;color:var(--orange);margin-bottom:10px;min-height:20px;"></div>
+            <div style="font-size:0.78rem;color:var(--text3);margin-bottom:8px;">平台采集结果</div>
+            <div class="result-list" id="result-list">
+              <div style="color:var(--text3);font-size:0.8rem;padding:10px 0;">尚未采集，点击"全平台采集"开始...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右：实时日志 -->
+        <div>
+          <div class="status-card">
+            <div class="status-header">
+              <div class="status-title">采集日志</div>
+              <button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="clearLog()">清空</button>
+            </div>
+            <div class="log-box" id="log-box">
+              <div class="log-empty">日志为空，等待采集任务...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ Page: 采集文件 ══ -->
+    <div class="page" id="page-files">
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">原始采集文件</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="file-filter-platform" onchange="loadFiles()" style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:5px 10px;font-size:0.8rem;">
+              <option value="">全部平台</option>
+              <option value="华为">华为</option>
+              <option value="荣耀">荣耀</option>
+              <option value="4399">4399</option>
+              <option value="九游">九游</option>
+              <option value="小米">小米</option>
+              <option value="VIVO">VIVO</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" onclick="loadFiles()">刷新</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:280px 1fr;gap:0;height:460px;">
+          <!-- 文件列表 -->
+          <div style="border-right:1px solid var(--border);overflow-y:auto;padding:12px;">
+            <div class="file-list" id="file-list">
+              <div class="file-empty">暂无采集文件</div>
+            </div>
+          </div>
+          <!-- 文件预览 -->
+          <div style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:0.8rem;color:var(--text3);">
+              文件预览（前 200 行）— 选中左侧文件查看
+              <span id="preview-filename" style="color:var(--blue);margin-left:8px;"></span>
+            </div>
+            <div class="file-preview-box" id="file-preview">
+              <div class="file-empty">← 点击左侧文件查看 HTML 源码</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 解析结果 -->
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">数据解析结果</span>
+          <span class="text-xs text-gray">从数据库读取最新解析数据</span>
+        </div>
+        <div class="section-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>平台</th><th>游戏名</th><th>游戏ID</th>
+                  <th>预约数</th><th>下载数</th><th>评分</th>
+                  <th>评论数</th><th>大小</th><th>采集时间</th>
+                </tr>
+              </thead>
+              <tbody id="parse-result-tbody">
+                <tr><td colspan="9" style="text-align:center;color:var(--text3);padding:30px;">暂无解析数据</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ Page: 数据明细 ══ -->
+    <div class="page" id="page-data">
+      <div class="filter-bar">
+        <label>平台</label>
+        <select id="filter-platform" onchange="loadData()">
+          <option value="">全部</option>
+          <option value="华为应用市场">华为</option>
+          <option value="荣耀游戏中心">荣耀</option>
+          <option value="4399游戏盒">4399</option>
+          <option value="九游">九游</option>
+          <option value="小米游戏中心">小米</option>
+          <option value="VIVO游戏中心">VIVO</option>
+        </select>
+        <label>开始日期</label>
+        <input type="date" id="filter-start" onchange="loadData()">
+        <label>结束日期</label>
+        <input type="date" id="filter-end" onchange="loadData()">
+        <button class="btn btn-ghost btn-sm" onclick="clearFilters()">重置</button>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">数据明细</span>
+          <span class="text-xs text-gray" id="data-count">共 0 条</span>
+        </div>
+        <div class="section-body" style="padding:0;">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>平台</th><th>游戏名</th><th>游戏ID</th>
+                  <th>预约数</th><th>下载数</th><th>评分</th>
+                  <th>排名</th><th>评论数</th><th>关注数</th>
+                  <th>大小</th><th>采集时间</th>
+                </tr>
+              </thead>
+              <tbody id="data-tbody">
+                <tr><td colspan="11" style="text-align:center;color:var(--text3);padding:40px;">暂无数据</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ Page: 图表 ══ -->
+    <div class="page" id="page-charts">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+        <div class="section">
+          <div class="section-header"><span class="section-title">下载量对比</span></div>
+          <div class="section-body chart-area">
+            <svg id="chart-download" width="100%" height="220" viewBox="0 0 460 220"></svg>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-header"><span class="section-title">预约数对比</span></div>
+          <div class="section-body chart-area">
+            <svg id="chart-reserve" width="100%" height="220" viewBox="0 0 460 220"></svg>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-header"><span class="section-title">评分对比</span></div>
+          <div class="section-body chart-area">
+            <svg id="chart-rating" width="100%" height="220" viewBox="0 0 460 220"></svg>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-header"><span class="section-title">评论数对比</span></div>
+          <div class="section-body chart-area">
+            <svg id="chart-comment" width="100%" height="220" viewBox="0 0 460 220"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.main -->
+</div><!-- /.layout -->
+
+<script>
+const API = 'http://localhost:8000';
+let pollTimer = null;
+let logOffset = 0;
+let lastLogCount = 0;
+let isRunning = false;
+const PAGE_TITLES = { overview:'数据概览', collect:'采集任务', files:'采集文件', data:'数据明细', charts:'图表分析' };
+const PLATFORM_COLORS = { '华为应用市场':'#3b82f6', '荣耀游戏中心':'#8b5cf6', '4399游戏盒':'#f59e0b', '九游':'#10b981', '小米游戏中心':'#ef4444', 'VIVO游戏中心':'#06b6d4' };
+
+// ─── Page switch ───
+function switchPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (el) el.classList.add('active');
+  document.getElementById('page-title').textContent = PAGE_TITLES[name] || name;
+  if (name === 'data') loadData();
+  if (name === 'files') { loadFiles(); loadParseResults(); }
+  if (name === 'charts') loadCharts();
+}
+
+// ─── API helper ───
+async function api(path, opts = {}) {
+  try {
+    const res = await fetch(API + path, { headers: {'Content-Type':'application/json'}, ...opts });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (e) {
+    console.error('API error', path, e.message);
+    return null;
+  }
+}
+
+// ─── API status check ───
+async function checkApiStatus() {
+  const data = await api('/api/platforms');
+  const el = document.getElementById('api-status-dot');
+  if (data) { el.textContent = '在线 ✓'; el.style.color = 'var(--green)'; }
+  else { el.textContent = '离线 ✗'; el.style.color = 'var(--red)'; }
+}
+
+// ─── Refresh all ───
+async function refreshAll() {
+  await loadStats();
+  await loadPlatformCards();
+  await pollTaskStatus();
+}
+
+// ─── Stats ───
+async function loadStats() {
+  const [stats, files] = await Promise.all([
+    api('/api/stats/platforms'),
+    api('/api/files')
+  ]);
+  if (stats) {
+    const total = stats.reduce((s, p) => s + p.game_count, 0);
+    document.getElementById('stat-total').textContent = total.toLocaleString();
+    document.getElementById('stat-platforms').textContent = stats.length;
+    // today
+    const today = new Date().toISOString().slice(0,10);
+    const todayData = await api(`/api/data?start_date=${today}&limit=1000`);
+    if (todayData) {
+      document.getElementById('stat-today').textContent = todayData.length;
+      document.getElementById('stat-today-sub').textContent = today;
+    }
+  }
+  if (files) {
+    document.getElementById('stat-files').textContent = files.files.length;
+    const badge = document.getElementById('sidebar-file-count');
+    if (files.files.length > 0) { badge.textContent = files.files.length; badge.style.display = ''; }
+  }
+  document.getElementById('overview-update-time').textContent = '更新于 ' + new Date().toLocaleTimeString();
+}
+
+// ─── Platform cards ───
+async function loadPlatformCards() {
+  const data = await api('/api/data?limit=100');
+  if (!data) return;
+  const container = document.getElementById('platform-cards');
+  if (data.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">📦</div><div class="msg">暂无数据，点击"立即采集"开始</div></div>';
+    return;
+  }
+  // group by platform, take latest
+  const byPlatform = {};
+  data.forEach(d => { if (!byPlatform[d.platform] || d.collection_time > byPlatform[d.platform].collection_time) byPlatform[d.platform] = d; });
+  container.innerHTML = Object.values(byPlatform).map(d => `
+    <div class="platform-card">
+      <div class="p-header">
+        <div class="p-name">${d.platform}</div>
+        <span class="badge badge-green">有数据</span>
+      </div>
+      <div class="p-fields">
+        <div class="p-field"><span class="k">游戏名 </span><span class="v">${d.game_name || '—'}</span></div>
+        <div class="p-field"><span class="k">评分 </span><span class="v">${d.rating != null ? d.rating : '—'}</span></div>
+        <div class="p-field"><span class="k">下载数 </span><span class="v">${fmtNum(d.download_count)}</span></div>
+        <div class="p-field"><span class="k">预约数 </span><span class="v">${fmtNum(d.reserve_count)}</span></div>
+        <div class="p-field"><span class="k">评论数 </span><span class="v">${fmtNum(d.comment_count)}</span></div>
+        <div class="p-field"><span class="k">大小 </span><span class="v">${d.game_size || '—'}</span></div>
+      </div>
+      <div style="margin-top:10px;font-size:0.72rem;color:var(--text3);">采集于 ${(d.collection_time||'').slice(0,16)}</div>
+    </div>
+  `).join('');
+}
+
+// ─── Collect ───
+async function startCollect() {
+  if (isRunning) return;
+  setRunning(true);
+  logOffset = 0;
+  document.getElementById('log-box').innerHTML = '';
+  document.getElementById('result-list').innerHTML = '<div style="color:var(--text3);font-size:0.8rem;padding:8px 0;">采集中...</div>';
+
+  const res = await api('/api/collect', { method: 'POST', body: '{}' });
+  if (res && res.success) {
+    addLogLine('info', '采集任务已提交，正在执行...');
+    startPolling();
+  } else {
+    addLogLine('error', res ? res.message : '无法连接到后端，请确认服务已启动');
+    setRunning(false);
+  }
+}
+
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(pollTaskStatus, 1500);
+}
+
+async function pollTaskStatus() {
+  const status = await api('/api/task/status');
+  if (!status) return;
+
+  // Update running state
+  const wasRunning = isRunning;
+  isRunning = status.is_running;
+  if (wasRunning && !isRunning) {
+    setRunning(false);
+    clearInterval(pollTimer);
+    pollTimer = null;
+    refreshAll();
+  }
+
+  // Status dot & title
+  const dot = document.getElementById('status-dot');
+  const title = document.getElementById('status-title');
+  const sub = document.getElementById('status-sub');
+  const cur = document.getElementById('status-current');
+  if (status.is_running) {
+    dot.className = 'status-dot running';
+    title.textContent = '采集中...';
+    cur.textContent = status.current_platform ? `当前平台：${status.current_platform}` : '';
+    sub.textContent = status.start_time ? '开始于 ' + status.start_time.slice(11,19) : '';
+  } else if (status.results && status.results.length > 0) {
+    dot.className = 'status-dot done';
+    title.textContent = '采集完成';
+    cur.textContent = '';
+    sub.textContent = '';
+  } else {
+    dot.className = 'status-dot idle';
+    title.textContent = '等待采集';
+    cur.textContent = '';
+  }
+
+  // sidebar badge
+  document.getElementById('sidebar-running-badge').style.display = status.is_running ? '' : 'none';
+
+  // Append new logs
+  const logs = status.recent_logs || [];
+  const newLogs = logs.slice(lastLogCount);
+  lastLogCount = logs.length;
+  newLogs.forEach(l => addLogLine(l.level, l.message));
+
+  // Results
+  if (status.results && status.results.length > 0) renderResults(status.results);
+}
+
+function renderResults(results) {
+  const el = document.getElementById('result-list');
+  el.innerHTML = results.map(r => `
+    <div class="result-item ${r.status === 'error' ? 'error' : ''}">
+      <div class="ri-platform">${r.platform}</div>
+      <div style="flex:1;">
+        <div class="ri-detail">${r.status === 'success' ? `✓ 成功  文件: ${r.file||''}` : `✗ ${r.message||'失败'}`}</div>
+        ${r.extracted && Object.keys(r.extracted).length > 0
+          ? `<div class="ri-fields">解析字段(${r.fields_found}): ${Object.entries(r.extracted).map(([k,v])=>`${k}=${v}`).join(' | ')}</div>`
+          : r.status==='success' ? '<div style="color:var(--orange);font-size:0.75rem;">⚠ 未解析到有效数据（CSS选择器需更新）</div>' : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function addLogLine(level, msg) {
+  const box = document.getElementById('log-box');
+  const empty = box.querySelector('.log-empty');
+  if (empty) empty.remove();
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  const t = new Date().toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  line.innerHTML = `<span class="log-time">${t}</span><span class="log-msg ${level}">${escHtml(msg)}</span>`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('log-box').innerHTML = '<div class="log-empty">日志已清空</div>';
+  lastLogCount = 0;
+}
+
+function setRunning(v) {
+  isRunning = v;
+  const btn = document.getElementById('collect-btn');
+  const btnAll = document.getElementById('collect-all-btn');
+  if (v) {
+    btn.innerHTML = '<span style="display:flex;align-items:center;gap:6px;"><div class="spinner"></div> 采集中...</span>';
+    btn.disabled = true;
+    if (btnAll) { btnAll.innerHTML = '<span style="display:flex;align-items:center;gap:6px;"><div class="spinner"></div> 采集中...</span>'; btnAll.disabled = true; }
+  } else {
+    btn.innerHTML = '<span id="collect-btn-inner"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9V3z"/></svg> 立即采集</span>';
+    btn.disabled = false;
+    if (btnAll) { btnAll.innerHTML = '▶ 全平台采集'; btnAll.disabled = false; }
+  }
+}
+
+// ─── Files page ───
+async function loadFiles() {
+  const platform = document.getElementById('file-filter-platform').value;
+  const data = await api('/api/files' + (platform ? `?platform=${encodeURIComponent(platform)}` : ''));
+  const list = document.getElementById('file-list');
+  if (!data || data.files.length === 0) {
+    list.innerHTML = '<div class="file-empty">暂无采集文件<br><span style="font-size:0.72rem;">请先执行采集任务</span></div>';
+    return;
+  }
+  list.innerHTML = data.files.map(f => `
+    <div class="file-item" onclick="previewFile('${f.name}', this)">
+      <div class="file-name">${f.name}</div>
+      <div class="file-meta">${f.size_kb}KB<br>${f.modified.slice(5,16)}</div>
+    </div>
+  `).join('');
+}
+
+async function previewFile(filename, el) {
+  document.querySelectorAll('.file-item').forEach(i => i.classList.remove('selected'));
+  if (el) el.classList.add('selected');
+  document.getElementById('preview-filename').textContent = filename;
+  document.getElementById('file-preview').textContent = '加载中...';
+  const data = await api(`/api/files/${encodeURIComponent(filename)}/preview`);
+  if (!data) { document.getElementById('file-preview').textContent = '加载失败'; return; }
+  document.getElementById('file-preview').textContent = data.content;
+}
+
+async function loadParseResults() {
+  const data = await api('/api/data?limit=50');
+  const tbody = document.getElementById('parse-result-tbody');
+  if (!data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text3);padding:30px;">暂无解析数据</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(d => `
+    <tr>
+      <td><span class="badge badge-blue">${d.platform}</span></td>
+      <td>${d.game_name || '<span style="color:var(--text3)">—</span>'}</td>
+      <td class="td-mono">${d.game_id}</td>
+      <td>${fmtNum(d.reserve_count)}</td>
+      <td>${fmtNum(d.download_count)}</td>
+      <td>${d.rating != null ? '<span style="color:var(--orange)">★ '+d.rating+'</span>' : '—'}</td>
+      <td>${fmtNum(d.comment_count)}</td>
+      <td>${d.game_size || '—'}</td>
+      <td class="td-mono">${(d.collection_time||'').slice(0,16)}</td>
+    </tr>
+  `).join('');
+}
+
+// ─── Data page ───
+async function loadData() {
+  const platform = document.getElementById('filter-platform').value;
+  const start = document.getElementById('filter-start').value;
+  const end = document.getElementById('filter-end').value;
+  let url = '/api/data?limit=200';
+  if (platform) url += `&platform=${encodeURIComponent(platform)}`;
+  if (start) url += `&start_date=${start}`;
+  if (end) url += `&end_date=${end}`;
+  const data = await api(url);
+  const tbody = document.getElementById('data-tbody');
+  document.getElementById('data-count').textContent = `共 ${data ? data.length : 0} 条`;
+  if (!data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--text3);padding:40px;">暂无数据</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(d => `
+    <tr>
+      <td><span class="badge badge-blue">${d.platform}</span></td>
+      <td>${d.game_name || '—'}</td>
+      <td class="td-mono">${d.game_id}</td>
+      <td>${fmtNum(d.reserve_count)}</td>
+      <td>${fmtNum(d.download_count)}</td>
+      <td>${d.rating != null ? '★ '+d.rating : '—'}</td>
+      <td>${d.rank != null ? '#'+d.rank : '—'}</td>
+      <td>${fmtNum(d.comment_count)}</td>
+      <td>${fmtNum(d.follow_count)}</td>
+      <td>${d.game_size || '—'}</td>
+      <td class="td-mono" style="white-space:nowrap;">${(d.collection_time||'').slice(0,16)}</td>
+    </tr>
+  `).join('');
+}
+
+function clearFilters() {
+  document.getElementById('filter-platform').value = '';
+  document.getElementById('filter-start').value = '';
+  document.getElementById('filter-end').value = '';
+  loadData();
+}
+
+// ─── Charts ───
+async function loadCharts() {
+  const data = await api('/api/data?limit=100');
+  if (!data || data.length === 0) {
+    ['chart-download','chart-reserve','chart-rating','chart-comment'].forEach(id => {
+      document.getElementById(id).innerHTML = '<text x="230" y="110" text-anchor="middle" fill="#475569" font-size="14">暂无数据</text>';
+    });
+    return;
+  }
+  // group by platform latest
+  const byPlatform = {};
+  data.forEach(d => { if (!byPlatform[d.platform] || d.collection_time > byPlatform[d.platform].collection_time) byPlatform[d.platform] = d; });
+  const rows = Object.values(byPlatform);
+
+  renderBarChart('chart-download', rows, 'download_count', '下载数', r => r.download_count);
+  renderBarChart('chart-reserve', rows, 'reserve_count', '预约数', r => r.reserve_count);
+  renderBarChart('chart-rating', rows, 'rating', '评分', r => r.rating, 10);
+  renderBarChart('chart-comment', rows, 'comment_count', '评论数', r => r.comment_count);
+}
+
+function renderBarChart(svgId, rows, field, label, getter, maxOverride) {
+  const svg = document.getElementById(svgId);
+  const W = 460, H = 200, padL = 20, padR = 10, padT = 20, padB = 45;
+  const vals = rows.map(r => getter(r) || 0);
+  const maxVal = maxOverride || Math.max(...vals, 1);
+  const barW = (W - padL - padR) / rows.length * 0.6;
+  const gap = (W - padL - padR) / rows.length;
+
+  let html = '';
+  // Y gridlines
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + (H - padT - padB) * i / 4;
+    const v = maxVal * (1 - i/4);
+    html += `<line x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}" stroke="#1e3a5f" stroke-width="1"/>`;
+    html += `<text x="${padL-2}" y="${y+4}" text-anchor="end" fill="#475569" font-size="9">${fmtNum2(v)}</text>`;
+  }
+  // Bars
+  rows.forEach((r, i) => {
+    const v = getter(r) || 0;
+    const x = padL + i * gap + gap * 0.2;
+    const barH = v > 0 ? Math.max(4, (H - padT - padB) * v / maxVal) : 2;
+    const y = H - padB - barH;
+    const color = PLATFORM_COLORS[r.platform] || '#3b82f6';
+    const shortName = r.platform.replace('应用市场','').replace('游戏中心','').replace('游戏盒','');
+    html += `<rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="3" fill="${color}" opacity="0.85"/>`;
+    html += `<text x="${x + barW/2}" y="${H - padB + 14}" text-anchor="middle" fill="#94a3b8" font-size="10">${shortName}</text>`;
+    if (v > 0) html += `<text x="${x + barW/2}" y="${y - 4}" text-anchor="middle" fill="#e2e8f0" font-size="9">${fmtNum2(v)}</text>`;
+  });
+  svg.innerHTML = html;
+}
+
+// ─── Utils ───
+function fmtNum(n) {
+  if (n == null) return '<span style="color:var(--text3)">—</span>';
+  if (n >= 1e8) return (n/1e8).toFixed(1) + '亿';
+  if (n >= 1e4) return (n/1e4).toFixed(1) + '万';
+  return n.toLocaleString();
+}
+function fmtNum2(n) {
+  if (!n) return '0';
+  if (n >= 1e8) return (n/1e8).toFixed(1)+'亿';
+  if (n >= 1e4) return (n/1e4).toFixed(0)+'万';
+  return Math.round(n)+'';
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── Init ───
+async function init() {
+  await checkApiStatus();
+  await loadStats();
+  await loadPlatformCards();
+  await pollTaskStatus();
+
+  // Build per-platform collect buttons
+  const platforms = ['huawei','honor','4399','jiuyou','xiaomi','vivo'];
+  const names = {'huawei':'华为','honor':'荣耀','4399':'4399','jiuyou':'九游','xiaomi':'小米','vivo':'VIVO'};
+  document.getElementById('collect-platform-btns').innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      ${platforms.map(p => `<button class="p-btn" onclick="startSingleCollect('${p}')">${names[p]} 单独采集</button>`).join('')}
+    </div>
+  `;
+}
+
+async function startSingleCollect(platform) {
+  if (isRunning) { addLogLine('warn', '已有采集任务在运行，请等待...'); return; }
+  setRunning(true);
+  logOffset = 0; lastLogCount = 0;
+  document.getElementById('log-box').innerHTML = '';
+  const res = await api(`/api/collect/${platform}`, { method: 'POST', body: '{}' });
+  if (res && res.success) { addLogLine('info', `${platform} 平台采集已启动...`); startPolling(); }
+  else { addLogLine('error', res ? res.message : '启动失败'); setRunning(false); }
+}
+
+// Periodically refresh task status when running
+setInterval(() => { if (isRunning) pollTaskStatus(); }, 2000);
+
+init();
+</script>
+</body>
+</html>

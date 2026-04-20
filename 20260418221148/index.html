@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>即梦AI绘画提示词生成器 - 个性化详情页规范</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #8892b0;
+            font-size: 1.1rem;
+        }
+
+        .badge {
+            display: inline-block;
+            background: linear-gradient(90deg, #ff6b6b, #feca57);
+            color: #1a1a2e;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-title {
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .panel-title .icon {
+            font-size: 1.5rem;
+        }
+
+        /* 上传区域 */
+        .upload-area {
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            border-color: #00d9ff;
+            background: rgba(0, 217, 255, 0.1);
+        }
+
+        .upload-area.dragover {
+            border-color: #00ff88;
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            color: #8892b0;
+        }
+
+        .upload-text strong {
+            color: #00d9ff;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-info {
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .file-info.show {
+            display: block;
+        }
+
+        /* 组件选择 */
+        .component-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+            max-height: 350px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .component-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .component-grid::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .component-grid::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+        }
+
+        .component-item {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .component-item:hover {
+            border-color: #00d9ff;
+            transform: translateY(-2px);
+        }
+
+        .component-item.selected {
+            border-color: #00ff88;
+            background: rgba(0, 255, 136, 0.15);
+        }
+
+        .component-item .emoji {
+            font-size: 2rem;
+            margin-bottom: 8px;
+        }
+
+        .component-item .name {
+            font-size: 0.9rem;
+            color: #ccd6f6;
+        }
+
+        .component-item .size {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* 自定义输入 */
+        .custom-input {
+            margin-bottom: 20px;
+        }
+
+        .custom-input label {
+            display: block;
+            margin-bottom: 8px;
+            color: #ccd6f6;
+        }
+
+        .custom-input textarea {
+            width: 100%;
+            min-height: 80px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+            color: #fff;
+            font-size: 0.95rem;
+            resize: vertical;
+        }
+
+        .custom-input textarea:focus {
+            outline: none;
+            border-color: #00d9ff;
+        }
+
+        /* 尺寸输入 */
+        .size-inputs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .size-input {
+            flex: 1;
+        }
+
+        .size-input label {
+            display: block;
+            margin-bottom: 8px;
+            color: #ccd6f6;
+            font-size: 0.9rem;
+        }
+
+        .size-input input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 10px;
+            color: #fff;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        .size-input input:focus {
+            outline: none;
+            border-color: #00d9ff;
+        }
+
+        /* 风格选择 */
+        .style-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .style-chip {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 8px 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .style-chip:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .style-chip.selected {
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+            border-color: transparent;
+            color: #1a1a2e;
+            font-weight: 600;
+        }
+
+        /* 生成按钮 */
+        .generate-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #1a1a2e;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .generate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 217, 255, 0.3);
+        }
+
+        .generate-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 结果区域 */
+        .result-section {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .result-content {
+            flex: 1;
+            min-height: 300px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .result-placeholder {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            min-height: 300px;
+        }
+
+        .result-placeholder .icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        /* 主提示词展示 */
+        .main-prompt {
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.1), rgba(0, 255, 136, 0.1));
+            border: 2px solid rgba(0, 217, 255, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .main-prompt h4 {
+            color: #00d9ff;
+            margin-bottom: 12px;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .prompt-text {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 1rem;
+            line-height: 1.8;
+            word-break: break-all;
+            white-space: pre-wrap;
+            color: #fff;
+        }
+
+        .prompt-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 12px;
+            background: rgba(0, 255, 136, 0.2);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 8px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .action-btn:hover {
+            background: rgba(0, 255, 136, 0.3);
+            transform: translateY(-2px);
+        }
+
+        /* 历史记录 */
+        .history-section {
+            margin-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 20px;
+        }
+
+        .history-title {
+            color: #8892b0;
+            font-size: 0.9rem;
+            margin-bottom: 12px;
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .history-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .history-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .history-item .title {
+            font-size: 0.9rem;
+            color: #ccd6f6;
+            margin-bottom: 4px;
+        }
+
+        .history-item .preview {
+            font-size: 0.75rem;
+            color: #64748b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(0, 255, 136, 0.95);
+            color: #1a1a2e;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* 加载动画 */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #00d9ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 标签页 */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 20px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 4px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+            color: #8892b0;
+        }
+
+        .tab:hover {
+            color: #fff;
+        }
+
+        .tab.active {
+            background: rgba(0, 217, 255, 0.2);
+            color: #00d9ff;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 提示词库 */
+        .prompt-library {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .library-category {
+            margin-bottom: 20px;
+        }
+
+        .library-category-title {
+            color: #00d9ff;
+            font-size: 1rem;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid rgba(0, 217, 255, 0.3);
+        }
+
+        .library-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .library-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .library-item .name {
+            color: #ccd6f6;
+            font-size: 0.9rem;
+            margin-bottom: 4px;
+        }
+
+        .library-item .prompt-preview {
+            color: #64748b;
+            font-size: 0.8rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 提示 */
+        .tip-box {
+            background: rgba(255, 200, 0, 0.1);
+            border: 1px solid rgba(255, 200, 0, 0.3);
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 20px;
+            font-size: 0.85rem;
+            color: #feca57;
+        }
+
+        .tip-box strong {
+            color: #feca57;
+        }
+
+        /* 页脚 */
+        footer {
+            text-align: center;
+            padding: 40px 20px;
+            color: #64748b;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎨 即梦提示词生成器</h1>
+            <p class="subtitle">基于《个性化详情页规范》- 快速生成即梦AI绘画提示词</p>
+            <span class="badge">✨ 即梦 / JiMeng AI 专用</span>
+        </header>
+
+        <div class="main-content">
+            <!-- 左侧：配置区域 -->
+            <div class="panel">
+                <h2 class="panel-title">
+                    <span class="icon">⚙️</span>
+                    配置参数
+                </h2>
+
+                <!-- 提示 -->
+                <div class="tip-box">
+                    💡 <strong>即梦提示词技巧：</strong>用逗号分隔关键词，描述越详细效果越好！
+                </div>
+
+                <!-- 上传区域 -->
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <p class="upload-text">
+                        <strong>点击上传</strong> 或拖拽文件到此处<br>
+                        <small>支持 PDF、TXT、MD 格式</small>
+                    </p>
+                    <input type="file" id="fileInput" accept=".pdf,.txt,.md">
+                    <div class="file-info" id="fileInfo">
+                        <span id="fileName"></span>
+                    </div>
+                </div>
+
+                <!-- 标签页 -->
+                <div class="tabs">
+                    <div class="tab active" data-tab="components">📦 组件选择</div>
+                    <div class="tab" data-tab="library">📚 提示词库</div>
+                </div>
+
+                <!-- 组件选择内容 -->
+                <div class="tab-content active" id="tab-components">
+                    <div class="component-grid" id="componentGrid">
+                        <!-- 动态生成 -->
+                    </div>
+
+                    <!-- 自定义需求 -->
+                    <div class="custom-input">
+                        <label>🎯 补充描述（可选）</label>
+                        <textarea id="customDesc" placeholder="补充你的素材特点，如：游戏风格、颜色偏好、氛围等"></textarea>
+                    </div>
+
+                    <!-- 尺寸输入 -->
+                    <div class="size-inputs">
+                        <div class="size-input">
+                            <label>宽度 (px)</label>
+                            <input type="number" id="width" value="1080" min="100" max="2048">
+                        </div>
+                        <div class="size-input">
+                            <label>高度 (px)</label>
+                            <input type="number" id="height" value="800" min="100" max="2048">
+                        </div>
+                    </div>
+
+                    <!-- 风格选择 -->
+                    <div class="custom-input">
+                        <label>🎭 风格偏好</label>
+                        <div class="style-options" id="styleOptions">
+                            <div class="style-chip selected" data-style="game">游戏风格</div>
+                            <div class="style-chip" data-style="realistic">写实摄影</div>
+                            <div class="style-chip" data-style="anime">动漫插画</div>
+                            <div class="style-chip" data-style="cyberpunk">赛博朋克</div>
+                            <div class="style-chip" data-style="fantasy">奇幻魔法</div>
+                            <div class="style-chip" data-style="chinese">国潮中国风</div>
+                        </div>
+                    </div>
+
+                    <!-- 生成按钮 -->
+                    <button class="generate-btn" id="generateBtn">
+                        <span>✨</span>
+                        生成即梦提示词
+                    </button>
+                </div>
+
+                <!-- 提示词库内容 -->
+                <div class="tab-content" id="tab-library">
+                    <div class="prompt-library" id="promptLibrary">
+                        <!-- 动态加载 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：结果区域 -->
+            <div class="panel result-section">
+                <h2 class="panel-title">
+                    <span class="icon">💡</span>
+                    生成结果
+                </h2>
+
+                <div class="result-content" id="resultContent">
+                    <div class="result-placeholder" id="placeholder">
+                        <div class="icon">🎯</div>
+                        <p>选择组件并配置参数<br>点击"生成即梦提示词"开始</p>
+                    </div>
+
+                    <div class="loading" id="loading">
+                        <div class="spinner"></div>
+                        <p>正在生成提示词...</p>
+                    </div>
+                </div>
+
+                <!-- 历史记录 -->
+                <div class="history-section" id="historySection" style="display: none;">
+                    <div class="history-title">📜 历史记录</div>
+                    <div class="history-list" id="historyList"></div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>基于《个性化详情页规范》制作 | 即梦AI绘画提示词生成器 v2.0</p>
+        </footer>
+    </div>
+
+    <!-- Toast提示 -->
+    <div class="toast" id="toast">已复制到剪贴板！</div>
+
+    <script>
+        // 组件数据
+        const components = [
+            { id: 'header', name: '头图', emoji: '🖼️', size: '1080×800', category: '背景', desc: '游戏宣传主视觉，画面居中' },
+            { id: 'gameinfo', name: '游戏信息', emoji: '📋', size: '1080×210', category: '背景', desc: '简洁背景，减少视觉元素' },
+            { id: 'redpacket-bg', name: '红包背景', emoji: '🧧', size: '1080×750', category: '背景', desc: '红包区域背景，喜庆风格' },
+            { id: 'redpacket', name: '红包图', emoji: '💰', size: '1080×750', category: '素材', desc: '红包四种状态' },
+            { id: 'lottery-bg', name: '九宫格背景', emoji: '🎰', size: '1080×1200', category: '背景', desc: '抽奖转盘背景' },
+            { id: 'lottery-btn', name: '抽奖按钮', emoji: '🎯', size: '270×270', category: '按钮', desc: '醒目抽奖按钮' },
+            { id: 'lottery-slot', name: '格子选中', emoji: '✨', size: '270×270', category: 'UI元素', desc: '奖品格子选中高亮' },
+            { id: 'prize', name: '奖品图', emoji: '🎁', size: '180×180', category: '素材', desc: '各类奖品展示图' },
+            { id: 'product', name: '产品图', emoji: '📱', size: '180×180', category: '素材', desc: '小米产品展示' },
+            { id: 'button-action', name: '领取按钮', emoji: '👉', size: '270×120', category: '按钮', desc: '立即领取/查看福利' },
+            { id: 'button-rule', name: '规则按钮', emoji: '📜', size: '420×120', category: '按钮', desc: '活动规则/我的奖励' },
+            { id: 'video-cover', name: '视频封面', emoji: '🎬', size: '960×540', category: '素材', desc: '精彩视频封面' },
+            { id: 'video-frame', name: '视频外框', emoji: '📺', size: '960×540', category: 'UI元素', desc: '视频播放器边框' },
+            { id: 'char-horizontal', name: '横版角色', emoji: '🦸', size: '960×540', category: '素材', desc: '游戏角色横版展示' },
+            { id: 'char-vertical', name: '竖版角色', emoji: '👤', size: '642px宽', category: '素材', desc: '游戏角色竖版立绘' },
+            { id: 'float-ball', name: '悬浮球', emoji: '⚫', size: '190×190', category: 'UI元素', desc: '悬浮活动入口' },
+            { id: 'footer', name: '底部背景', emoji: '⬇️', size: '1080×300', category: '背景', desc: '页面底部收尾' },
+            { id: 'reward-bg', name: '福利背景', emoji: '🎁', size: '1080×任意', category: '背景', desc: '游戏福利区背景' },
+            { id: 'voucher', name: '代金券', emoji: '🎟️', size: '180×180', category: '素材', desc: '优惠券/购物卡' },
+            { id: 'custom', name: '自定义', emoji: '🔧', size: '自定义', category: '自定义', desc: '自定义尺寸和需求' }
+        ];
+
+        // 即梦提示词模板（中文为主）
+        const promptTemplates = {
+            'header': {
+                game: '游戏宣传图，高清游戏美术，{custom}，炫酷战斗场景，粒子特效，赛博朋克灯光，电影感构图，{w}×{h}分辨率',
+                realistic: '高清摄影风格，游戏概念图，{custom}，电影级画质，逼真光影，{w}×{h}分辨率',
+                anime: '精美动漫插画，二次元风格，{custom}，日系画风，细腻笔触，{w}×{h}分辨率',
+                cyberpunk: '赛博朋克风格，未来科技感，{custom}，霓虹灯光，数字特效，{w}×{h}分辨率',
+                fantasy: '奇幻魔法风格，魔幻场景，{custom}，史诗级画面，{w}×{h}分辨率',
+                chinese: '国潮中国风，传统元素，{custom}，古典美学，现代融合，{w}×{h}分辨率'
+            },
+            'gameinfo': {
+                game: '游戏UI背景，深色渐变，{custom}，科技感粒子效果，现代简约风格，无文字，{w}×{h}分辨率',
+                realistic: '专业游戏界面背景，{custom}，干净简洁设计，{w}×{h}分辨率',
+                anime: '动漫风游戏UI，{custom}，可爱元素，粉彩色调，{w}×{h}分辨率',
+                cyberpunk: '赛博朋克UI背景，{custom}，全息网格，霓虹边框，{w}×{h}分辨率',
+                fantasy: '魔幻游戏背景，{custom}，魔法粒子，神秘氛围，{w}×{h}分辨率',
+                chinese: '中国风游戏背景，{custom}，水墨元素，传统纹样，{w}×{h}分辨率'
+            },
+            'redpacket-bg': {
+                game: '游戏风格红包背景，{custom}，金色光效，喜庆氛围，节日元素，现代设计感，{w}×{h}分辨率',
+                realistic: '精致红包设计，{custom}，传统喜庆风格，高品质材质感，{w}×{h}分辨率',
+                anime: '可爱动漫红包，{custom}，卡通风格，粉红渐变，{w}×{h}分辨率',
+                cyberpunk: '科技感红包，{custom}，全息红包，数字粒子，{w}×{h}分辨率',
+                fantasy: '魔法红包，{custom}，发光效果，神秘符文，{w}×{h}分辨率',
+                chinese: '传统中国风红包，{custom}，祥云纹，金色祥瑞，{w}×{h}分辨率'
+            },
+            'lottery-btn': {
+                game: '炫酷抽奖按钮，{custom}，圆形设计，发光边框，金色渐变，3D质感，游戏UI风格，{w}×{h}分辨率',
+                realistic: '精致抽奖按钮，{custom}，金属质感，{w}×{h}分辨率',
+                anime: '可爱抽奖按钮，{custom}，卡通风格，闪亮特效，{w}×{h}分辨率',
+                cyberpunk: '全息抽奖按钮，{custom}，科技边框，光效动画，{w}×{h}分辨率',
+                fantasy: '魔法抽奖按钮，{custom}，发光水晶，神秘能量，{w}×{h}分辨率',
+                chinese: '国风抽奖按钮，{custom}，祥云边框，金色光芒，{w}×{h}分辨率'
+            },
+            'prize': {
+                game: '精美奖品展示，{custom}，悬浮效果，光芒四射，游戏风格，{w}×{h}分辨率',
+                realistic: '专业产品摄影，{custom}，纯白背景，商业级品质，{w}×{h}分辨率',
+                anime: '卡通奖品，{custom}，可爱Q版，动漫风格，{w}×{h}分辨率',
+                cyberpunk: '科技感奖品，{custom}，全息投影，赛博风格，{w}×{h}分辨率',
+                fantasy: '魔法宝箱，{custom}，璀璨宝石，神秘光芒，{w}×{h}分辨率',
+                chinese: '国风礼品，{custom}，传统工艺，精美包装，{w}×{h}分辨率'
+            },
+            'product': {
+                game: '科技产品展示，{custom}，游戏风格光效，悬浮设计，{w}×{h}分辨率',
+                realistic: '高端产品摄影，{custom}，纯白底，商业摄影，{w}×{h}分辨率',
+                anime: '可爱风格产品，{custom}，动漫渲染，卡通化，{w}×{h}分辨率',
+                cyberpunk: '科技产品，{custom}，霓虹边框，全息效果，{w}×{h}分辨率',
+                fantasy: '魔法道具，{custom}，发光效果，神秘感，{w}×{h}分辨率',
+                chinese: '国潮产品，{custom}，中国元素，传统文化，{w}×{h}分辨率'
+            },
+            'float-ball': {
+                game: '悬浮按钮，{custom}，圆形图标，渐变色彩，游戏风格，{w}×{h}分辨率',
+                realistic: '简洁悬浮按钮，{custom}，扁平设计，现代UI，{w}×{h}分辨率',
+                anime: '可爱悬浮球，{custom}，动漫图标，闪亮效果，{w}×{h}分辨率',
+                cyberpunk: '全息悬浮球，{custom}，科技边框，脉冲动画，{w}×{h}分辨率',
+                fantasy: '魔法悬浮球，{custom}，水晶球，发光符文，{w}×{h}分辨率',
+                chinese: '国风悬浮球，{custom}，祥云边框，古典设计，{w}×{h}分辨率'
+            },
+            'char-horizontal': {
+                game: '游戏角色展示，{custom}，全身立绘，战斗姿势，精致细节，高品质游戏美术，{w}×{h}分辨率',
+                realistic: '逼真游戏角色，{custom}，电影级渲染，概念设计，{w}×{h}分辨率',
+                anime: '精美二次元角色，{custom}，日系画风，细腻上色，大师级插画，{w}×{h}分辨率',
+                cyberpunk: '赛博朋克角色，{custom}，机械义体，霓虹妆容，未来战士，{w}×{h}分辨率',
+                fantasy: '魔幻角色，{custom}，华丽铠甲，魔法光环，史诗级描绘，{w}×{h}分辨率',
+                chinese: '古风角色，{custom}，汉服造型，水墨意境，{w}×{h}分辨率'
+            },
+            'char-vertical': {
+                game: '竖版游戏角色，{custom}，全身立绘，精致细节，高品质，{w}×{h}分辨率',
+                realistic: '写实角色立绘，{custom}，专业级，{w}×{h}分辨率',
+                anime: '竖版动漫美少女，{custom}，精美细节，飘逸长发，柔和光影，大师作品，{w}×{h}分辨率',
+                cyberpunk: '竖版赛博角色，{custom}，机械元素，{w}×{h}分辨率',
+                fantasy: '竖版魔幻角色，{custom}，魔法特效，{w}×{h}分辨率',
+                chinese: '竖版古风人物，{custom}，汉服仙侠，{w}×{h}分辨率'
+            },
+            'video-cover': {
+                game: '游戏视频封面，{custom}，精彩瞬间定格，动态模糊效果，电影感，{w}×{h}分辨率',
+                realistic: '影视级封面，{custom}，专业构图，{w}×{h}分辨率',
+                anime: '动画视频封面，{custom}，角色特写，情感氛围，{w}×{h}分辨率',
+                cyberpunk: '赛博视频封面，{custom}，科技感，{w}×{h}分辨率',
+                fantasy: '魔幻视频封面，{custom}，史诗场景，{w}×{h}分辨率',
+                chinese: '国风视频封面，{custom}，水墨山水，{w}×{h}分辨率'
+            },
+            'default': {
+                game: '高品质游戏素材，{custom}，专业游戏美术，细节丰富，{w}×{h}分辨率',
+                realistic: '写实素材，{custom}，高清品质，{w}×{h}分辨率',
+                anime: '精美插画，{custom}，动漫风格，细腻笔触，{w}×{h}分辨率',
+                cyberpunk: '科技素材，{custom}，赛博朋克风格，{w}×{h}分辨率',
+                fantasy: '魔幻素材，{custom}，奇幻风格，{w}×{h}分辨率',
+                chinese: '中国风素材，{custom}，传统文化，{w}×{h}分辨率'
+            }
+        };
+
+        // 风格中文标签
+        const styleLabels = {
+            game: '游戏风格',
+            realistic: '写实摄影',
+            anime: '动漫插画',
+            cyberpunk: '赛博朋克',
+            fantasy: '奇幻魔法',
+            chinese: '国潮中国风'
+        };
+
+        // 状态管理
+        let selectedComponent = null;
+        let selectedStyle = 'game';
+        let history = [];
+
+        // DOM元素
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const componentGrid = document.getElementById('componentGrid');
+        const customDesc = document.getElementById('customDesc');
+        const width = document.getElementById('width');
+        const height = document.getElementById('height');
+        const styleOptions = document.getElementById('styleOptions');
+        const generateBtn = document.getElementById('generateBtn');
+        const resultContent = document.getElementById('resultContent');
+        const placeholder = document.getElementById('placeholder');
+        const loading = document.getElementById('loading');
+        const toast = document.getElementById('toast');
+        const historySection = document.getElementById('historySection');
+        const historyList = document.getElementById('historyList');
+        const promptLibrary = document.getElementById('promptLibrary');
+
+        // 初始化
+        function init() {
+            renderComponents();
+            renderPromptLibrary();
+            setupEventListeners();
+            loadHistory();
+        }
+
+        // 渲染组件列表
+        function renderComponents() {
+            let html = '';
+            components.forEach(comp => {
+                html += `
+                    <div class="component-item ${selectedComponent?.id === comp.id ? 'selected' : ''}"
+                         data-id="${comp.id}"
+                         title="${comp.desc}">
+                        <div class="emoji">${comp.emoji}</div>
+                        <div class="name">${comp.name}</div>
+                        <div class="size">${comp.size}</div>
+                    </div>
+                `;
+            });
+            componentGrid.innerHTML = html;
+
+            // 绑定点击事件
+            document.querySelectorAll('.component-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const id = item.dataset.id;
+                    selectedComponent = components.find(c => c.id === id);
+                    document.querySelectorAll('.component-item').forEach(i => i.classList.remove('selected'));
+                    item.classList.add('selected');
+
+                    // 自动更新尺寸
+                    if (selectedComponent.size !== '自定义' && selectedComponent.size !== '1080×任意' && selectedComponent.size !== '642px宽') {
+                        const [w, h] = selectedComponent.size.split('×');
+                        width.value = w;
+                        height.value = h || '800';
+                    }
+                });
+            });
+        }
+
+        // 渲染提示词库
+        function renderPromptLibrary() {
+            const categories = {
+                '🎨 背景类': ['header', 'gameinfo', 'redpacket-bg', 'lottery-bg', 'footer', 'reward-bg'],
+                '🔘 按钮类': ['lottery-btn', 'button-action', 'button-rule'],
+                '🎁 素材类': ['prize', 'product', 'voucher', 'char-horizontal', 'char-vertical', 'video-cover'],
+                '🖼️ UI元素': ['lottery-slot', 'float-ball', 'video-frame']
+            };
+
+            let html = '';
+            Object.entries(categories).forEach(([catName, ids]) => {
+                html += `<div class="library-category"><h3 class="library-category-title">${catName}</h3>`;
+                ids.forEach(id => {
+                    const comp = components.find(c => c.id === id);
+                    if (comp) {
+                        const template = promptTemplates[id] || promptTemplates['default'];
+                        const preview = template[selectedStyle].replace('{custom}', '专业品质').replace('{w}', '1080').replace('{h}', '800');
+                        html += `
+                            <div class="library-item" data-id="${id}">
+                                <div class="name">${comp.emoji} ${comp.name}</div>
+                                <div class="prompt-preview">${preview.substring(0, 60)}...</div>
+                            </div>
+                        `;
+                    }
+                });
+                html += '</div>';
+            });
+            promptLibrary.innerHTML = html;
+
+            // 绑定点击事件
+            document.querySelectorAll('.library-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const id = item.dataset.id;
+                    selectedComponent = components.find(c => c.id === id);
+                    document.querySelectorAll('.component-item').forEach(i => i.classList.remove('selected'));
+                    const targetItem = document.querySelector(`.component-item[data-id="${id}"]`);
+                    if (targetItem) {
+                        targetItem.classList.add('selected');
+                    }
+                    document.querySelector('[data-tab="components"]').click();
+                });
+            });
+        }
+
+        // 设置事件监听
+        function setupEventListeners() {
+            // 文件上传
+            uploadArea.addEventListener('click', () => fileInput.click());
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file) handleFile(file);
+            });
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files[0]) handleFile(e.target.files[0]);
+            });
+
+            // 标签切换
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
+                });
+            });
+
+            // 风格选择
+            document.querySelectorAll('.style-chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    document.querySelectorAll('.style-chip').forEach(c => c.classList.remove('selected'));
+                    chip.classList.add('selected');
+                    selectedStyle = chip.dataset.style;
+                    renderPromptLibrary();
+                });
+            });
+
+            // 生成按钮
+            generateBtn.addEventListener('click', generatePrompt);
+        }
+
+        // 处理文件
+        function handleFile(file) {
+            const validTypes = ['application/pdf', 'text/plain', 'text/markdown'];
+            if (!validTypes.includes(file.type) && !file.name.match(/\.(pdf|txt|md)$/i)) {
+                showToast('请上传 PDF、TXT 或 MD 格式的文件');
+                return;
+            }
+            fileName.textContent = `📄 ${file.name}`;
+            fileInfo.classList.add('show');
+            showToast('文件上传成功！');
+        }
+
+        // 生成提示词
+        function generatePrompt() {
+            if (!selectedComponent) {
+                showToast('请先选择一个组件类型');
+                return;
+            }
+
+            // 显示加载
+            placeholder.style.display = 'none';
+            loading.classList.add('show');
+
+            setTimeout(() => {
+                loading.classList.remove('show');
+
+                const componentId = selectedComponent.id;
+                const custom = customDesc.value || '专业品质';
+                const w = width.value;
+                const h = height.value;
+                const style = selectedStyle;
+
+                // 获取提示词
+                const template = promptTemplates[componentId] || promptTemplates['default'];
+                let prompt = template[style]
+                    .replace('{custom}', custom)
+                    .replace('{w}', w)
+                    .replace('{h}', h);
+
+                // 显示结果
+                displayResult(prompt, w, h, style);
+
+                // 保存历史
+                saveHistory({
+                    component: selectedComponent,
+                    style: style,
+                    prompt: prompt,
+                    size: `${w}×${h}`
+                });
+            }, 500);
+        }
+
+        // 显示结果
+        function displayResult(prompt, w, h, style) {
+            const styleLabel = styleLabels[style];
+            resultContent.innerHTML = `
+                <div class="main-prompt">
+                    <h4>📋 即梦提示词（${styleLabel}）</h4>
+                    <div class="prompt-text">${prompt}</div>
+                    <div class="prompt-actions">
+                        <button class="action-btn" onclick="copyToClipboard(\`${prompt.replace(/`/g, '\\`').replace(/\$/g, '\\$')}\`)">
+                            📋 一键复制
+                        </button>
+                    </div>
+                </div>
+
+                <div style="background: rgba(255,255,255,0.05); border-radius: 8px; padding: 15px; margin-top: 10px;">
+                    <p style="color: #8892b0; font-size: 0.85rem; margin-bottom: 8px;">
+                        <strong>📐 推荐尺寸：</strong>${w} × ${h} px
+                    </p>
+                    <p style="color: #8892b0; font-size: 0.85rem;">
+                        <strong>🎭 当前风格：</strong>${styleLabel}
+                    </p>
+                </div>
+            `;
+        }
+
+        // 复制到剪贴板
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('已复制到剪贴板！');
+            }).catch(() => {
+                // fallback
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast('已复制到剪贴板！');
+            });
+        }
+
+        // 显示Toast
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2000);
+        }
+
+        // 保存历史
+        function saveHistory(item) {
+            history.unshift({
+                ...item,
+                time: new Date().toLocaleTimeString()
+            });
+            if (history.length > 10) history.pop();
+            localStorage.setItem('jimengPromptHistory', JSON.stringify(history));
+            renderHistory();
+        }
+
+        // 加载历史
+        function loadHistory() {
+            const saved = localStorage.getItem('jimengPromptHistory');
+            if (saved) {
+                history = JSON.parse(saved);
+                renderHistory();
+            }
+        }
+
+        // 渲染历史
+        function renderHistory() {
+            if (history.length === 0) {
+                historySection.style.display = 'none';
+                return;
+            }
+
+            historySection.style.display = 'block';
+            historyList.innerHTML = history.map((item, index) => `
+                <div class="history-item" onclick="loadHistoryItem(${index})">
+                    <div class="title">${item.component.emoji} ${item.component.name} (${item.size}) - ${styleLabels[item.style]}</div>
+                    <div class="preview">${item.prompt.substring(0, 50)}...</div>
+                </div>
+            `).join('');
+        }
+
+        // 加载历史项
+        function loadHistoryItem(index) {
+            const item = history[index];
+            selectedComponent = item.component;
+            customDesc.value = '';
+            width.value = item.size.split('×')[0];
+            height.value = item.size.split('×')[1];
+
+            // 更新选择状态
+            document.querySelectorAll('.component-item').forEach(i => i.classList.remove('selected'));
+            const targetItem = document.querySelector(`.component-item[data-id="${item.component.id}"]`);
+            if (targetItem) targetItem.classList.add('selected');
+
+            // 更新风格
+            document.querySelectorAll('.style-chip').forEach(c => c.classList.remove('selected'));
+            const styleChip = document.querySelector(`.style-chip[data-style="${item.style}"]`);
+            if (styleChip) styleChip.classList.add('selected');
+            selectedStyle = item.style;
+
+            displayResult(item.prompt, width.value, height.value, selectedStyle);
+        }
+
+        // 启动
+        init();
+    </script>
+</body>
+</html>
